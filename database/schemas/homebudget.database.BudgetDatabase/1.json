@@ -1,0 +1,124 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "b62855dd37e7a8dc9640a7c42f869311",
+    "entities": [
+      {
+        "tableName": "records",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`budgetId` TEXT NOT NULL, `type` TEXT NOT NULL, `id` TEXT NOT NULL, `json` TEXT NOT NULL, `revision` INTEGER NOT NULL, `author` TEXT NOT NULL, `deleted` INTEGER NOT NULL, `blob` BLOB, `sequence` INTEGER NOT NULL, PRIMARY KEY(`budgetId`, `type`, `id`))",
+        "fields": [
+          {
+            "fieldPath": "budgetId",
+            "columnName": "budgetId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "json",
+            "columnName": "json",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision",
+            "columnName": "revision",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "author",
+            "columnName": "author",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deleted",
+            "columnName": "deleted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "blob",
+            "columnName": "blob",
+            "affinity": "BLOB"
+          },
+          {
+            "fieldPath": "sequence",
+            "columnName": "sequence",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "budgetId",
+            "type",
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_records_budgetId_type_deleted",
+            "unique": false,
+            "columnNames": [
+              "budgetId",
+              "type",
+              "deleted"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_records_budgetId_type_deleted` ON `${TABLE_NAME}` (`budgetId`, `type`, `deleted`)"
+          },
+          {
+            "name": "index_records_budgetId_revision",
+            "unique": false,
+            "columnNames": [
+              "budgetId",
+              "revision"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_records_budgetId_revision` ON `${TABLE_NAME}` (`budgetId`, `revision`)"
+          },
+          {
+            "name": "index_records_budgetId_sequence",
+            "unique": false,
+            "columnNames": [
+              "budgetId",
+              "sequence"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_records_budgetId_sequence` ON `${TABLE_NAME}` (`budgetId`, `sequence`)"
+          },
+          {
+            "name": "index_records_budgetId_author_revision",
+            "unique": false,
+            "columnNames": [
+              "budgetId",
+              "author",
+              "revision"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_records_budgetId_author_revision` ON `${TABLE_NAME}` (`budgetId`, `author`, `revision`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'b62855dd37e7a8dc9640a7c42f869311')"
+    ]
+  }
+}
