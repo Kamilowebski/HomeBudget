@@ -6,6 +6,15 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.PickVisualMediaRequest
@@ -30,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -125,7 +135,13 @@ private fun Home(model: HomeModel, activity: MainActivity) {
     val dark = theme == "dark" || theme == "system" && isSystemInDarkTheme()
     val context = LocalContext.current
     val biometricAvailable = BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
-    SideEffect { activity.screenshotProtection(secure || !unlocked) }
+    SideEffect {
+        activity.screenshotProtection(secure || !unlocked)
+        WindowCompat.getInsetsController(activity.window, activity.window.decorView).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
+    }
     LaunchedEffect(services) {
         pinSet = services?.vault?.hasPin == true
         if (services != null) Reminders.configure(context)
@@ -262,27 +278,37 @@ private fun Workspace(model: HomeModel, session: Services, activity: MainActivit
     }
     val mainPages = listOf(Page.DASHBOARD, Page.TRANSACTIONS, Page.RECEIPTS, Page.STATISTICS, Page.SETTINGS)
     val labels = listOf(t("Pulpit", "Dashboard"), t("Transakcje", "Transactions"), t("Paragony", "Receipts"), t("Statystyki", "Statistics"), t("Ustawienia", "Settings"))
-    val icons = listOf(Icons.Default.Home, Icons.Default.List, Icons.Default.ShoppingCart, Icons.Default.Info, Icons.Default.Settings)
+    val icons = listOf(R.drawable.nav_home, R.drawable.nav_transactions, R.drawable.nav_receipts, R.drawable.nav_statistics, R.drawable.nav_settings)
     val title = labels.getOrNull(mainPages.indexOf(page)) ?: if (page == Page.BUDGET) t("Budżet", "Budget") else t("Paragon", "Receipt")
     BackHandler(page !in mainPages, onBack = ::goBack)
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
-        topBar = { TopAppBar(title = { Text(title) }, navigationIcon = {
+        topBar = { TopAppBar(
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+            title = {
+                Text(if (page == Page.DASHBOARD) "HomeBudget" else title, fontWeight = FontWeight.SemiBold)
+            }, navigationIcon = {
             if (page !in mainPages) IconButton(onClick = ::goBack) { Icon(Icons.Default.ArrowBack, t("Wróć", "Back")) }
         }, actions = {
             if (busy) CircularProgressIndicator(Modifier.padding(10.dp).size(24.dp), strokeWidth = 2.dp)
         }) },
         bottomBar = {
-            if (page in mainPages) NavigationBar {
+            if (page in mainPages) NavigationBar(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                tonalElevation = 0.dp,
+            ) {
                 mainPages.forEachIndexed { index, item ->
-                    NavigationBarItem(selected = item == page, onClick = { page = item }, icon = { Icon(icons[index], labels[index]) },
-                        label = { Text(labels[index], maxLines = 1) }, alwaysShowLabel = false)
+                    NavigationBarItem(selected = item == page, onClick = { page = item }, icon = { Icon(androidx.compose.ui.res.painterResource(icons[index]), labels[index], Modifier.size(22.dp)) },
+                        label = { Text(labels[index], maxLines = 1, overflow = TextOverflow.Ellipsis) }, alwaysShowLabel = true)
                 }
             }
         },
         floatingActionButton = {
             if (writable && page in mainPages && page != Page.SETTINGS) Box {
-                FloatingActionButton(onClick = { quick = true }) { Icon(Icons.Default.Add, t("Szybkie dodawanie", "Quick add")) }
+                FloatingActionButton(
+                    onClick = { quick = true }, shape = RoundedCornerShape(22.dp),
+                    containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary
+                ) { Icon(Icons.Default.Add, t("Szybkie dodawanie", "Quick add")) }
                 DropdownMenu(quick, { quick = false }) {
                     Kind.entries.forEach { kind -> DropdownMenuItem(text = { Text(kindName(kind, t)) }, onClick = {
                         quick = false; transaction = TxDialog(kind)
@@ -292,8 +318,16 @@ private fun Workspace(model: HomeModel, session: Services, activity: MainActivit
             }
         }
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
-            when (page) {
+        AnimatedContent(
+            targetState = page,
+            modifier = Modifier.fillMaxSize().padding(padding),
+            transitionSpec = {
+                (fadeIn(tween(220, delayMillis = 45)) + slideInVertically(tween(240)) { it / 22 })
+                    .togetherWith(fadeOut(tween(125)))
+            },
+            label = "screen",
+        ) { screen ->
+            when (screen) {
                 Page.DASHBOARD -> Dashboard(ledger, t, syncLabel, { transaction = TxDialog(it.kind, it) }, { page = Page.BUDGET }, { page = Page.STATISTICS })
                 Page.TRANSACTIONS -> Transactions(ledger, t) { transaction = TxDialog(it.kind, it) }
                 Page.RECEIPTS -> Archive(ledger, t, writable, { page = Page.CAMERA }, ::gallery,

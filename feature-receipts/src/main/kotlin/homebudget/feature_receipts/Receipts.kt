@@ -3,6 +3,10 @@ package homebudget.feature_receipts
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import homebudget.feature_transactions.LedgerCard
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -27,25 +31,38 @@ fun Archive(ledger: Ledger, t: Labels, writable: Boolean, camera: () -> Unit, ga
     var query by remember { mutableStateOf("") }
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item {
-            if (writable) {
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    FilledTonalButton(onClick = camera) { Text(t("Aparat", "Camera")) }
-                    FilledTonalButton(onClick = gallery) { Text(t("Galeria", "Gallery")) }
-                    TextButton(onClick = manual) { Text(t("Ręcznie", "Manual")) }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (writable) {
+                    Button(onClick = camera, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                        Icon(Icons.Default.Star, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(t("Skanuj aparatem", "Scan with camera"))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        FilledTonalButton(onClick = gallery, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.AccountBox, null, Modifier.size(17.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(t("Galeria", "Gallery"))
+                        }
+                        FilledTonalButton(onClick = manual, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.Edit, null, Modifier.size(17.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(t("Ręcznie", "Manual"))
+                        }
+                    }
                 }
+                OutlinedTextField(query, { query = it.take(160) }, Modifier.fillMaxWidth(), singleLine = true,
+                    shape = RoundedCornerShape(20.dp), leadingIcon = { Icon(Icons.Default.Search, null) },
+                    label = { Text(t("Szukaj w archiwum", "Search archive")) })
             }
-            OutlinedTextField(query, { query = it.take(160) }, Modifier.fillMaxWidth(), label = { Text(t("Szukaj w archiwum", "Search archive")) })
         }
         val rows = ledger.receipts.filter { listOf(it.store, it.nip, it.number).any { text -> text.orEmpty().contains(query, true) } }
-        if (rows.isEmpty()) item { Text(t("Brak paragonów.", "No receipts."), Modifier.padding(top = 8.dp)) }
+        if (rows.isEmpty()) item { LedgerCard(Icons.Default.List, t("Brak paragonów", "No receipts")) }
         items(rows, key = { it.id }) { receipt ->
-            ListItem(headlineContent = { Text(receipt.store ?: t("Paragon", "Receipt")) },
-                supportingContent = {
-                    val status = if (receipt.id in ledger.uncountedReceiptIds) t("Poza bilansem", "Excluded from balance") else null
-                    Text(listOfNotNull(receipt.day?.polishDate(), status).joinToString(" · "))
-                },
-                trailingContent = { Text(receipt.total?.let(Money::format) ?: "—") }, modifier = Modifier.clickable { open(receipt) })
-            HorizontalDivider()
+            val status = if (receipt.id in ledger.uncountedReceiptIds) t("Poza bilansem", "Excluded from balance") else null
+            val subtitle = listOfNotNull(receipt.day?.polishDate(), status).joinToString(" · ")
+            LedgerCard(Icons.Default.List, receipt.store ?: t("Paragon", "Receipt"), subtitle,
+                receipt.total?.let(Money::format)) { open(receipt) }
         }
         item { Spacer(Modifier.height(70.dp)) }
     }

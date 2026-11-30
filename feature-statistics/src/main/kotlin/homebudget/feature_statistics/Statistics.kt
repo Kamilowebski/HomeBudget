@@ -1,6 +1,9 @@
 package homebudget.feature_statistics
 
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -47,14 +50,18 @@ fun Statistics(ledger: Ledger, t: Labels) {
             }
             if (report == null) Text(t("Podaj poprawny zakres RRRR-MM-DD.", "Enter a valid YYYY-MM-DD date range."), color = MaterialTheme.colorScheme.error)
             else {
-                Card(Modifier.fillMaxWidth().padding(top = 14.dp)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(t("Podsumowanie okresu", "Period summary"), style = MaterialTheme.typography.titleLarge)
-                        Text("${t("Przychody", "Income")} · ${Money.format(report.totals.income)}")
-                        Text("${t("Wydatki", "Expenses")} · ${Money.format(report.totals.expense)}")
-                        Text("${t("Bilans", "Balance")} · ${Money.format(report.totals.balance)}")
-                        Text("${t("Średnie wydatki dzienne", "Daily average spending")} · ${Money.format(report.average)}")
-                        Text("${t("Prognoza na bieżący miesiąc", "Current-month projection")} · ${Money.format(report.forecast)}")
+                Card(
+                    Modifier.fillMaxWidth().padding(top = 14.dp), shape = RoundedCornerShape(26.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                ) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Text(t("Bilans okresu", "Period balance"), style = MaterialTheme.typography.labelLarge)
+                        Text(Money.format(report.totals.balance), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.2f))
+                        Statistic(t("Przychody", "Income"), report.totals.income)
+                        Statistic(t("Wydatki", "Expenses"), report.totals.expense)
+                        Statistic(t("Średnio dziennie", "Daily average"), report.average)
+                        Statistic(t("Prognoza miesięczna", "Monthly projection"), report.forecast)
                     }
                 }
             }
@@ -73,10 +80,18 @@ fun Statistics(ledger: Ledger, t: Labels) {
         }
         if (report != null && points.isEmpty()) item { Text(t("Brak danych w zestawieniu.", "No data in this breakdown.")) }
         items(points) { point ->
-            Column(Modifier.fillMaxWidth().clickable { selected = point }.padding(vertical = 5.dp)) {
-                Text("${point.label} · ${value(point)}")
-                val fraction = kotlin.math.abs(point.amount).toBigDecimal().divide(max.toBigDecimal(), 5, RoundingMode.HALF_UP).toFloat()
-                LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+            Surface(onClick = { selected = point }, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(point.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        Text(value(point), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    }
+                    val fraction = kotlin.math.abs(point.amount).toBigDecimal().divide(max.toBigDecimal(), 5, RoundingMode.HALF_UP).toFloat()
+                    var visible by remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) { visible = true }
+                    val progress by animateFloatAsState(if (visible) fraction else 0f, tween(420), label = "report")
+                    LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(6.dp))
+                }
             }
         }
         item { Spacer(Modifier.height(72.dp)) }
@@ -88,5 +103,13 @@ fun Statistics(ledger: Ledger, t: Labels) {
                 Text(listOfNotNull(value(point), point.detail.takeIf(String::isNotBlank), count).joinToString("\n"))
             },
             confirmButton = { TextButton(onClick = { selected = null }) { Text(t("Zamknij", "Close")) } })
+    }
+}
+
+@Composable
+private fun Statistic(label: String, amount: Long) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Text(Money.format(amount), style = MaterialTheme.typography.labelLarge)
     }
 }

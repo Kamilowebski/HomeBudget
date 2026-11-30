@@ -1,6 +1,14 @@
 package homebudget.feature_transactions
 
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -54,31 +62,65 @@ fun Transactions(ledger: Ledger, t: Labels, open: (Transaction) -> Unit) {
                 (it.name.contains(query, true) || it.note.contains(query, true))
         }
     }
-    LazyColumn(contentPadding = PaddingValues(16.dp)) {
+    LazyColumn(contentPadding = PaddingValues(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
-            OutlinedTextField(query, { query = it.take(160) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(t("Szukaj", "Search")) })
-            TextButton(onClick = { filters = !filters }) { Text(t("Filtry", "Filters")) }
-            if (filters) {
-                val all = t("Wszystkie", "All")
-                Choice(t("Typ", "Type"), kind, listOf(null) + Kind.entries, { it?.let { value -> kindName(value, t) } ?: all }) { kind = it }
-                Choice(t("Kategoria", "Category"), category, listOf(null) + ledger.categories, { it?.name ?: all }) { category = it }
-                Choice(t("Osoba", "Person"), person, listOf(null) + ledger.people, { it?.name ?: all }) { person = it }
-                Choice(t("Portfel", "Wallet"), wallet, listOf(null) + ledger.wallets, { it?.name ?: all }) { wallet = it }
-                OutlinedTextField(from, { from = it.take(10) }, label = { Text(t("Od (RRRR-MM-DD)", "From (YYYY-MM-DD)")) }, isError = from.isNotEmpty() && start == null)
-                OutlinedTextField(to, { to = it.take(10) }, label = { Text(t("Do (RRRR-MM-DD)", "To (YYYY-MM-DD)")) }, isError = to.isNotEmpty() && end == null)
+            OutlinedTextField(query, { query = it.take(160) }, Modifier.fillMaxWidth(), singleLine = true,
+                shape = RoundedCornerShape(20.dp), leadingIcon = { Icon(Icons.Default.Search, null) },
+                label = { Text(t("Szukaj transakcji", "Search transactions")) })
+            FilterChip(selected = filters, onClick = { filters = !filters }, label = { Text(t("Filtry", "Filters")) },
+                leadingIcon = { Icon(Icons.Default.Settings, null, Modifier.size(16.dp)) })
+            AnimatedVisibility(visible = filters) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    val all = t("Wszystkie", "All")
+                    Choice(t("Typ", "Type"), kind, listOf(null) + Kind.entries, { it?.let { value -> kindName(value, t) } ?: all }) { kind = it }
+                    Choice(t("Kategoria", "Category"), category, listOf(null) + ledger.categories, { it?.name ?: all }) { category = it }
+                    Choice(t("Osoba", "Person"), person, listOf(null) + ledger.people, { it?.name ?: all }) { person = it }
+                    Choice(t("Portfel", "Wallet"), wallet, listOf(null) + ledger.wallets, { it?.name ?: all }) { wallet = it }
+                    OutlinedTextField(from, { from = it.take(10) }, label = { Text(t("Od (RRRR-MM-DD)", "From (YYYY-MM-DD)")) }, isError = from.isNotEmpty() && start == null)
+                    OutlinedTextField(to, { to = it.take(10) }, label = { Text(t("Do (RRRR-MM-DD)", "To (YYYY-MM-DD)")) }, isError = to.isNotEmpty() && end == null)
+                }
             }
         }
-        if (rows.isEmpty()) item { Text(t("Brak pasujących transakcji.", "No matching transactions."), Modifier.padding(12.dp)) }
+        if (rows.isEmpty()) item {
+            LedgerCard(Icons.Default.List, t("Brak pasujących transakcji", "No matching transactions"))
+        }
         items(rows, key = { it.id }) { entry ->
-            ListItem(
-                headlineContent = { Text(entry.name) },
-                supportingContent = { Text("${entry.day.polishDate()} · ${kindName(entry.kind, t)}") },
-                trailingContent = { Text(Money.format(if (entry.kind == Kind.EXPENSE) -entry.amount else entry.amount)) },
-                modifier = Modifier.clickable { open(entry) }
-            )
-            HorizontalDivider()
+            val icon = when (entry.kind) {
+                Kind.INCOME -> Icons.Default.KeyboardArrowDown
+                Kind.EXPENSE -> Icons.Default.KeyboardArrowUp
+                Kind.TRANSFER -> Icons.Default.Refresh
+            }
+            LedgerCard(icon, entry.name, "${entry.day.polishDate()} · ${kindName(entry.kind, t)}",
+                Money.format(if (entry.kind == Kind.EXPENSE) -entry.amount else entry.amount)) { open(entry) }
         }
         item { Spacer(Modifier.height(76.dp)) }
+    }
+}
+
+@Composable
+fun LedgerCard(icon: ImageVector, title: String, subtitle: String? = null, amount: String? = null, onClick: (() -> Unit)? = null) {
+    val shape = RoundedCornerShape(20.dp)
+    val palette = MaterialTheme.colorScheme
+    if (onClick == null) Surface(color = palette.surfaceContainerLow, shape = shape) {
+        LedgerCardContent(icon, title, subtitle, amount)
+    } else Surface(onClick = onClick, color = palette.surfaceContainerLow, shape = shape) {
+        LedgerCardContent(icon, title, subtitle, amount)
+    }
+}
+
+@Composable
+private fun LedgerCardContent(icon: ImageVector, title: String, subtitle: String?, amount: String?) {
+    val palette = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(40.dp).background(palette.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(20.dp), tint = palette.onSecondaryContainer)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = palette.onSurfaceVariant)
+        }
+        if (amount != null) Text(amount, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
     }
 }
 
